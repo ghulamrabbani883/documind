@@ -29,10 +29,6 @@ class Settings(BaseSettings):
     CHUNK_SIZE: int = 1000
     CHUNK_OVERLAP: int = 200
 
-    # Embeddings
-    EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
-    EMBEDDING_DEVICE: str = "cpu"
-
     # Retrieval
     RAG_TOP_K: int = 5
     RAG_MIN_SIMILARITY: float = 0.25

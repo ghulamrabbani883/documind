@@ -60,7 +60,7 @@ flowchart LR
 | Backend API | Python 3.12+, FastAPI, Uvicorn, Pydantic Settings |
 | Parsing | pypdf, python-docx |
 | Chunking | LangChain text splitters |
-| Embeddings | Sentence Transformers, `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions) |
+| Embeddings | ChromaDB's CPU ONNX implementation of `all-MiniLM-L6-v2` (384 dimensions) |
 | Vector store | ChromaDB persistent local storage, cosine distance |
 | Generation | Gemini via `langchain-google-genai` |
 | Frontend | React, TypeScript, Vite, lucide-react |
@@ -69,6 +69,7 @@ flowchart LR
 ## Repository layout
 
 ```text
+.python-version       Python runtime pin for deployment
 backend/
   app/
     api/                 FastAPI health, documents, and chat endpoints
@@ -125,8 +126,6 @@ Key settings:
 | `UPLOAD_DIRECTORY` | Original uploaded files | `./uploads` |
 | `MAX_UPLOAD_SIZE_MB` | Maximum size per file | `20` |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | Character chunking configuration | `1000` / `200` |
-| `EMBEDDING_MODEL` | Sentence Transformers model | `sentence-transformers/all-MiniLM-L6-v2` |
-| `EMBEDDING_DEVICE` | Embedding execution device | `cpu` |
 | `RAG_TOP_K` | Default number of retrieval results | `5` |
 | `RAG_MIN_SIMILARITY` | Default minimum cosine similarity | `0.25` |
 | `FRONTEND_URL` | Allowed browser origin for CORS | `http://localhost:5173` |
@@ -138,7 +137,7 @@ Start the API from the `backend` directory:
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-The first embedding request downloads the Sentence Transformers model if it is not cached. API docs are available at [http://localhost:8000/docs](http://localhost:8000/docs).
+The first embedding request downloads ChromaDB's ONNX model if it is not cached. It uses the same all-MiniLM-L6-v2 model and 384-dimensional vectors as the previous Sentence Transformers implementation. API docs are available at [http://localhost:8000/docs](http://localhost:8000/docs).
 
 ### 2. Configure and run the frontend
 

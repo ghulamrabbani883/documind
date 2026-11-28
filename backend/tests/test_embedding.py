@@ -6,38 +6,25 @@ import app.services.embedding as embedding_module
 from app.services.embedding import EmbeddingService
 
 
-class FakeEmbeddingModel:
-    """Lightweight model for testing embedding service behavior."""
+class FakeEmbeddingFunction:
+    """Lightweight embedding function for testing service behavior."""
 
-    def get_sentence_embedding_dimension(self):
-        return 3
-
-    def encode(self, texts, **kwargs):
-        if isinstance(texts, str):
-            return np.array([0.5, 0.5, 0.70710678])
-
-        return np.array([
-            [0.5, 0.5, 0.70710678]
+    def __call__(self, texts):
+        return [
+            np.array([0.5, 0.5, 0.70710678])
             for _ in texts
-        ])
+        ]
 
 
 @pytest.fixture
 def embedding_service(monkeypatch):
     monkeypatch.setattr(
         embedding_module,
-        "SentenceTransformer",
-        lambda *args, **kwargs: FakeEmbeddingModel(),
+        "_create_embedding_function",
+        FakeEmbeddingFunction,
     )
 
-    return EmbeddingService(
-        model_name="test-model",
-        device="cpu",
-    )
-
-
-def test_embedding_model_dimension(embedding_service):
-    assert embedding_service.dimension == 3
+    return EmbeddingService()
 
 
 def test_embed_documents(embedding_service):

@@ -28,6 +28,7 @@ from app.utils.file_validation import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+EMBEDDING_BATCH_SIZE = 32
 
 
 def _index_document(documents: list[Document]) -> int:
@@ -55,26 +56,28 @@ def _index_document(documents: list[Document]) -> int:
                 "No searchable text could be extracted from this document."
             )
 
-        # Step 2: Generate embeddings for every chunk.
+        # Step 2: Embed and persist bounded batches to limit peak memory.
         embedding_service = get_embedding_service()
+        indexed_chunks = 0
 
-        embeddings = embedding_service.embed_documents(
-            [chunk.page_content for chunk in chunks]
-        )
-
-        # Step 3: Persist chunks, embeddings, and metadata in ChromaDB.
-        stored_ids = vector_store.add_documents(
-            documents=chunks,
-            embeddings=embeddings,
-        )
+        for start in range(0, len(chunks), EMBEDDING_BATCH_SIZE):
+            batch = chunks[start : start + EMBEDDING_BATCH_SIZE]
+            embeddings = embedding_service.embed_documents(
+                [chunk.page_content for chunk in batch]
+            )
+            stored_ids = vector_store.add_documents(
+                documents=batch,
+                embeddings=embeddings,
+            )
+            indexed_chunks += len(stored_ids)
 
         logger.info(
             "Indexed document %s: %d chunks stored",
             document_id,
-            len(stored_ids),
+            indexed_chunks,
         )
 
-        return len(stored_ids)
+        return indexed_chunks
 
     except Exception:
         # Remove any chunks that may have been inserted before failure.

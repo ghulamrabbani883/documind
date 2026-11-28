@@ -1,55 +1,25 @@
 
 import logging
+from collections.abc import Callable, Iterable, Sequence
 from functools import lru_cache
-
-from sentence_transformers import SentenceTransformer
-
-from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+EmbeddingFunction = Callable[[list[str]], Sequence[Iterable[float]]]
+
+
+def _create_embedding_function() -> EmbeddingFunction:
+    from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
+
+    return ONNXMiniLM_L6_V2(
+        preferred_providers=["CPUExecutionProvider"],
+    )
+
 
 class EmbeddingService:
-    def __init__(
-        self,
-        model_name: str | None = None,
-        device: str | None = None,
-    ) -> None:
-        self.model_name = model_name or settings.EMBEDDING_MODEL
-        self.device = device or settings.EMBEDDING_DEVICE
-
-        logger.info(
-            "Loading embedding model: %s on %s",
-            self.model_name,
-            self.device,
-        )
-
-        self.model = SentenceTransformer(
-            self.model_name,
-            device=self.device,
-        )
-
-        # Support both newer and older Sentence Transformers versions.
-        get_dimension = getattr(
-            self.model,
-            "get_embedding_dimension",
-            None,
-        )
-
-        if get_dimension is None:
-            get_dimension = self.model.get_sentence_embedding_dimension
-
-        self.dimension = get_dimension()
-
-        if self.dimension is None:
-            raise RuntimeError(
-                "Unable to determine embedding model dimensions."
-            )
-
-        logger.info(
-            "Embedding model loaded successfully. Dimensions: %d",
-            self.dimension,
-        )
+    def __init__(self) -> None:
+        self.embedding_function = _create_embedding_function()
+        logger.info("Configured local all-MiniLM-L6-v2 ONNX embeddings on CPU.")
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         if not texts:
@@ -58,28 +28,16 @@ class EmbeddingService:
         if any(not text.strip() for text in texts):
             raise ValueError("Cannot generate embeddings for empty text.")
 
-        embeddings = self.model.encode(
-            texts,
-            batch_size=32,
-            show_progress_bar=False,
-            convert_to_numpy=True,
-            normalize_embeddings=True,
-        )
-
-        return embeddings.tolist()
+        return [
+            [float(value) for value in embedding]
+            for embedding in self.embedding_function(texts)
+        ]
 
     def embed_query(self, query: str) -> list[float]:
         if not query or not query.strip():
             raise ValueError("Query cannot be empty.")
 
-        embedding = self.model.encode(
-            query,
-            show_progress_bar=False,
-            convert_to_numpy=True,
-            normalize_embeddings=True,
-        )
-
-        return embedding.tolist()
+        return self.embed_documents([query.strip()])[0]
 
 
 @lru_cache(maxsize=1)
